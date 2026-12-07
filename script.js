@@ -1,164 +1,200 @@
-// Morse code dictionary
+// Morse code dictionary (ITU letters, digits and punctuation, plus the common '!')
 const morseCodeMap = {
     'A': '.-', 'B': '-...', 'C': '-.-.', 'D': '-..', 'E': '.', 'F': '..-.',
     'G': '--.', 'H': '....', 'I': '..', 'J': '.---', 'K': '-.-', 'L': '.-..',
     'M': '--', 'N': '-.', 'O': '---', 'P': '.--.', 'Q': '--.-', 'R': '.-.',
     'S': '...', 'T': '-', 'U': '..-', 'V': '...-', 'W': '.--', 'X': '-..-',
-    'Y': '-.--', 'Z': '--..', '0': '-----', '1': '.----', '2': '..---',
-    '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...',
-    '8': '---..', '9': '----.', '.': '.-.-.-', ',': '--..--', '?': '..--..',
-    '!': '-.-.--', ' ': '/'
+    'Y': '-.--', 'Z': '--..',
+    '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-',
+    '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.',
+    '.': '.-.-.-', ',': '--..--', '?': '..--..', '!': '-.-.--', "'": '.----.',
+    '"': '.-..-.', '/': '-..-.', '-': '-....-', '(': '-.--.', ')': '-.--.-',
+    ':': '---...', ';': '-.-.-.', '=': '-...-', '+': '.-.-.', '@': '.--.-.',
+    '&': '.-...', '_': '..--.-', '$': '...-..-'
 };
 
-// Reverse map for decoding
 const reverseMorseMap = Object.fromEntries(
-    Object.entries(morseCodeMap).map(([k, v]) => [v, k])
+    Object.entries(morseCodeMap).map(([char, code]) => [code, char])
 );
 
-// Audio context for beeps
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-const dotDuration = 0.15; // seconds. Base time unit for Morse code.
+const WORD_SEPARATOR = '/';
+const UNIT = 0.15;       // seconds; length of one dot
+const TONE_HZ = 700;
 
-// Converts text to Morse code
-function lettersToMorseCode(text) {
-    if (!text) return '';
-    return text.toUpperCase().split('')
-        .map(char => morseCodeMap[char]) // Get Morse code or undefined for unknown chars
-        .filter(code => code) // Filter out undefined (unknown characters)
-        .join(' ') // Join valid Morse codes with a single space
-        .trim(); // Trim any leading/trailing spaces
+// Morse timing, in units
+const DOT = 1, DASH = 3, SYMBOL_GAP = 1, LETTER_GAP = 3, WORD_GAP = 7;
+
+// ---------- Conversion ----------
+
+// Text -> { morse, skipped }. Any run of whitespace (spaces, tabs, line breaks) is one word break.
+function textToMorse(text) {
+    const skipped = new Set();
+    const words = text.trim().split(/\s+/).filter(Boolean).map(word =>
+        [...word.toUpperCase()].map(char => {
+            const code = morseCodeMap[char];
+            if (!code) skipped.add(char);
+            return code;
+        }).filter(Boolean).join(' ')
+    ).filter(Boolean);
+    return { morse: words.join(` ${WORD_SEPARATOR} `), skipped: [...skipped] };
 }
 
-// Converts Morse code to text
-function morseCodeToLetters(code) {
-    if (!code) return '';
-    return code.trim().split(' ').map(code => {
-        return reverseMorseMap[code] || '';
-    }).join('');
+// Morse string -> array of words, each an array of letter codes.
+// Accepts '/' with or without spaces around it, and line breaks as word breaks.
+function parseMorse(code) {
+    return code
+        .replace(/\r?\n/g, ` ${WORD_SEPARATOR} `)
+        .split(WORD_SEPARATOR)
+        .map(word => word.trim().split(/\s+/).filter(Boolean))
+        .filter(word => word.length);
 }
 
-// DOM Elements for easy access
-const inputTextElement = document.getElementById('inputText');
-const outputTextElement = document.getElementById('output');
-const encodeButton = document.querySelector('button[onclick="encode()"]');
-const decodeButton = document.querySelector('button[onclick="decode()"]');
-const playButton = document.querySelector('button[onclick="playMorse()"]');
-const clearButton = document.querySelector('button[onclick="clearFields()"]'); // Assuming it exists
+// Morse -> { text, invalid }
+function morseToText(code) {
+    const invalid = new Set();
+    const text = parseMorse(code).map(word =>
+        word.map(letter => {
+            const char = reverseMorseMap[letter];
+            if (!char) invalid.add(letter);
+            return char || '';
+        }).join('')
+    ).filter(Boolean).join(' ');
+    return { text, invalid: [...invalid] };
+}
+
+function looksLikeMorse(input) {
+    return /^[.\-\/\s]+$/.test(input) && /[.\-]/.test(input);
+}
+
+// ---------- DOM ----------
+
+const inputEl = document.getElementById('inputText');
+const outputEl = document.getElementById('output');
+const statusEl = document.getElementById('status');
+const buttons = {
+    encode: document.getElementById('encodeBtn'),
+    decode: document.getElementById('decodeBtn'),
+    play: document.getElementById('playBtn'),
+    clear: document.getElementById('clearBtn')
+};
 
 function setControlsDisabled(disabled) {
-    encodeButton.disabled = disabled;
-    decodeButton.disabled = disabled;
-    playButton.disabled = disabled;
-    // Clear button can remain enabled or be disabled too, based on preference
-    if (clearButton) clearButton.disabled = disabled;
+    Object.values(buttons).forEach(button => { button.disabled = disabled; });
 }
 
-// Play Morse code as beeps
-async function playMorse() {
-    setControlsDisabled(true);
-    // Ensure AudioContext is resumed (browsers often require user interaction)
-    if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-    }
-
-    const textToPlay = document.getElementById('inputText').value;
-    if (!textToPlay.trim()) {
-        // Optionally, provide feedback if input is empty
-        // document.getElementById('output').textContent = 'Input text to play Morse.';
-        return;
-    }
-
-    const morseToPlay = lettersToMorseCode(textToPlay);
-    if (!morseToPlay) {
-        // document.getElementById('output').textContent = 'Cannot convert input to Morse for playback.';
-        return;
-    }
-
-    let currentTime = audioCtx.currentTime + 0.1; // Start with a small delay
-
-    // Split by space to process each Morse letter or word separator
-    const morseParts = morseToPlay.split(' ');
-
-    for (const part of morseParts) {
-        if (part === '/') { // Word space ('/' character from morseCodeMap)
-            currentTime += (7 * dotDuration); // 7 units of pause for word space
-        } else { // Morse letter (e.g., "-..." for B)
-            for (let i = 0; i < part.length; i++) {
-                const symbol = part[i];
-                if (symbol === '.') {
-                    playBeep(currentTime, dotDuration); // Dot is 1 unit
-                    currentTime += dotDuration;
-                } else if (symbol === '-') {
-                    playBeep(currentTime, 3 * dotDuration); // Dash is 3 units
-                    currentTime += (3 * dotDuration);
-                }
-                // Pause after each symbol within a letter (except the last one)
-                if (i < part.length - 1) {
-                    currentTime += dotDuration; // Inter-symbol pause is 1 unit
-                }
-            }
-            // Pause after each letter (3 units, but inter-symbol already added 1 unit if not last symbol)
-            // The total pause from end of one letter sound to start of next should be 3 units.
-            // If last symbol was X, and it added 1 unit pause, we need 2 more.
-            // Simpler: the currentTime is now at the END of the last symbol's sound.
-            // So, add 3 units of pause for inter-letter space.
-            currentTime += (3 * dotDuration); // Inter-letter pause is 3 units
-        }
-    }
-
-    // Re-enable buttons after the last sound is scheduled to finish
-    // currentTime now holds the scheduled end time of the entire Morse sequence
-    const totalDurationMs = (currentTime - audioCtx.currentTime) * 1000;
-    setTimeout(() => {
-        setControlsDisabled(false);
-    }, Math.max(0, totalDurationMs + 50)); // Add a small buffer (50ms)
+function show(output, status = '') {
+    outputEl.textContent = output;
+    statusEl.textContent = status;
 }
 
-// Generate a beep sound
-function playBeep(startTime, duration) {
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain(); // For smoother start/stop and volume control
+function listChars(chars) {
+    return chars.map(c => `"${c}"`).join(', ');
+}
 
-    oscillator.type = 'sine'; // A common waveform for beeps
-    oscillator.frequency.setValueAtTime(700, startTime); // Frequency in Hz (e.g., 700Hz is a clear tone)
+// ---------- Audio ----------
 
-    // Envelope for the beep to avoid clicks
-    gainNode.gain.setValueAtTime(0, startTime); // Start silent
-    gainNode.gain.linearRampToValueAtTime(1, startTime + 0.01); // Quick fade-in (10ms)
-    gainNode.gain.setValueAtTime(1, startTime + duration - 0.01); // Hold volume
-    gainNode.gain.linearRampToValueAtTime(0, startTime + duration); // Quick fade-out (10ms)
+let audioCtx = null;
 
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
+function getAudioContext() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+}
 
+function playBeep(ctx, startTime, duration) {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const ramp = 0.01; // short fade in/out to avoid clicks
+
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(TONE_HZ, startTime);
+
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(0.8, startTime + ramp);
+    gain.gain.setValueAtTime(0.8, startTime + duration - ramp);
+    gain.gain.linearRampToValueAtTime(0, startTime + duration);
+
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
     oscillator.start(startTime);
-    oscillator.stop(startTime + duration + 0.02); // Stop after fade-out and a tiny bit more buffer
+    oscillator.stop(startTime + duration + 0.02);
 }
 
-// Clear input and output fields
-function clearFields() {
-    inputTextElement.value = '';
-    outputTextElement.textContent = '';
+// Schedules every beep and returns the time the last one ends.
+function scheduleMorse(ctx, words, startTime) {
+    let t = startTime;
+    words.forEach((word, w) => {
+        if (w > 0) t += WORD_GAP * UNIT;
+        word.forEach((letter, l) => {
+            if (l > 0) t += LETTER_GAP * UNIT;
+            [...letter].forEach((symbol, s) => {
+                if (s > 0) t += SYMBOL_GAP * UNIT;
+                const length = (symbol === '-' ? DASH : DOT) * UNIT;
+                playBeep(ctx, t, length);
+                t += length;
+            });
+        });
+    });
+    return t;
 }
 
-// Encode button handler
+// ---------- Handlers ----------
+
 function encode() {
-    const input = inputTextElement.value;
-    const result = lettersToMorseCode(input);
-    if (input && !result) {
-        outputTextElement.textContent = 'Input contains no characters that can be encoded to Morse.';
+    const input = inputEl.value;
+    if (!input.trim()) return show('', 'Enter text to encode.');
+
+    const { morse, skipped } = textToMorse(input);
+    if (!morse) return show('', 'Input contains no characters that can be encoded to Morse.');
+    show(morse, skipped.length ? `Skipped characters with no Morse code: ${listChars(skipped)}` : '');
+}
+
+function decode() {
+    const input = inputEl.value;
+    if (!input.trim()) return show('', 'Enter Morse code to decode.');
+
+    const { text, invalid } = morseToText(input);
+    if (!text) return show('', 'Input is not valid Morse code. Use dots (.), dashes (-), spaces between letters and / between words.');
+    show(text, invalid.length ? `Skipped unrecognised codes: ${listChars(invalid)}` : '');
+}
+
+async function playMorse() {
+    const input = inputEl.value;
+    if (!input.trim()) return show(outputEl.textContent, 'Enter text or Morse code to play.');
+
+    // Play Morse input as written; convert anything else from text first.
+    let morse;
+    if (looksLikeMorse(input)) {
+        morse = input;
     } else {
-        outputTextElement.textContent = result || 'Enter text to encode.'; // Changed placeholder message
+        morse = textToMorse(input).morse;
+        if (!morse) return show(outputEl.textContent, 'Nothing in the input can be played as Morse.');
+    }
+    const words = parseMorse(morse).map(word => word.filter(letter => /^[.\-]+$/.test(letter)))
+        .filter(word => word.length);
+
+    setControlsDisabled(true);
+    statusEl.textContent = 'Playing…';
+    try {
+        const ctx = getAudioContext();
+        if (ctx.state === 'suspended') await ctx.resume();
+
+        const endTime = scheduleMorse(ctx, words, ctx.currentTime + 0.1);
+        await new Promise(resolve => setTimeout(resolve, (endTime - ctx.currentTime) * 1000 + 50));
+        statusEl.textContent = '';
+    } catch (err) {
+        statusEl.textContent = `Could not play audio: ${err.message}`;
+    } finally {
+        setControlsDisabled(false);
     }
 }
 
-// Decode button handler
-function decode() {
-    const input = inputTextElement.value;
-    const result = morseCodeToLetters(input);
-    if (input && !result) {
-        outputTextElement.textContent = 'Input is not valid Morse code or contains unrecognized symbols.';
-    } else {
-        outputTextElement.textContent = result || 'Enter Morse code to decode.'; // Changed placeholder message
-    }
+function clearFields() {
+    inputEl.value = '';
+    show('');
+    inputEl.focus();
 }
+
+buttons.encode.addEventListener('click', encode);
+buttons.decode.addEventListener('click', decode);
+buttons.play.addEventListener('click', playMorse);
+buttons.clear.addEventListener('click', clearFields);
