@@ -1,4 +1,3 @@
-
 # R2-D2 Morse Code Translator
 
 ![Version](https://img.shields.io/badge/Version-1.0-blue.svg)
@@ -9,7 +8,7 @@
 
 A web-based Morse Code Translator designed to help **R2-D2** encode and decode secret Rebel Alliance messages with droid-like precision. Perfect for galactic communications!
 
-![R2-D2 Morse Translator Interface](Screenshot%20(20).png) <!-- Add your screenshot file here -->
+![R2-D2 Morse Translator Interface](Screenshot%20(20).png)
 
 ## Key Features
 
@@ -24,52 +23,58 @@ A web-based Morse Code Translator designed to help **R2-D2** encode and decode s
 ## Quick Start
 
 1. Clone the repository:
+
    ```bash
-   git clone https://github.com/Onele-Nongindzi/r2-d2-morse-translator.git
-2. Open index.html in any modern browser
+   git clone https://github.com/Onele-Nongindzi/r2d2-morse-translator.git
+   ```
 
-3. Enter text or Morse code in the input field
-
-4. Click Encode/Decode or Play Morse for audio
+2. Open `index.html` in any modern browser.
+3. Enter text or Morse code in the input field.
+4. Click **Encode to Morse** or **Decode to Text**, or **Play Morse** to hear it.
 
 ## GitHub Pages Deployment
-Push to your GitHub repository:
 
+1. Push your changes to the `main` branch:
 
-git remote add origin https://github.com/Onele-Nongindzi/r2-d2-morse-translator.git
-git push -u origin main
-Enable GitHub Pages:
+   ```bash
+   git push origin main
+   ```
 
-Go to Settings → Pages
+2. In the repository, go to **Settings → Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, then select `main` and `/ (root)`.
 
-Select main branch and / (root) folder
-
-Your app will be live at:
-https://Onele-Nongindzi.github.io/r2-d2-morse-translator/
+The app will be live at <https://onele-nongindzi.github.io/r2d2-morse-translator/>.
 
 ## Development
-bash
-#### Create feature branch
+
+```bash
+# Create a feature branch
 git checkout -b feature/your-feature
 
-#### Commit changes
+# Commit changes
 git add .
 git commit -m "Add new feature"
 
-#### Push and create PR
+# Push and open a pull request
 git push origin feature/your-feature
-📚 Morse Code Examples
-Type	Input	Output
-Encode	MAY THE FORCE BE WITH YOU	-- .- -.-- / - .... . / ..-. --- .-. -.-. . / -... . / .-- .. - .... / -.-- --- ..-
-Decode	.... . .-.. .--. / -- .	HELP ME
+```
+
+## 📚 Morse Code Examples
+
+| Type | Input | Output |
+|------|-------|--------|
+| Encode | `MAY THE FORCE BE WITH YOU` | `-- .- -.-- / - .... . / ..-. --- .-. -.-. . / -... . / .-- .. - .... / -.-- --- ..-` |
+| Decode | `.... . .-.. .--. / -- .` | `HELP ME` |
+
 ## Technical Notes
-- Requires browser supporting Web Audio API
 
-- Supported characters: A-Z, 0-9, basic punctuation (.,!?)
-
-- Word separation: / in Morse code, space in text
+- Requires a browser that supports the Web Audio API.
+- Supported characters: A–Z, 0–9 and `. , ? ! ' " / - ( ) : ; = + @ & _ $`. Other characters are skipped, and the app lists them.
+- Word separation: `/` in Morse code (spaces around it are optional); any spaces or line breaks in text.
+- **Play Morse** plays the input as written when it is Morse code, and converts it first when it is text.
 
 ## License
+
 MIT © Onele Nongindzi
 
 This is the way! May the Force be with you.

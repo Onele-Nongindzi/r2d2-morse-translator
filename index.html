@@ -9,14 +9,16 @@
 <body>
     <div class="container">
         <h1>R2-D2 Morse Code Translator</h1>
+        <label for="inputText" class="visually-hidden">Text or Morse code</label>
         <textarea id="inputText" placeholder="Enter text or Morse code..."></textarea>
         <div class="controls">
-            <button onclick="encode()">Encode to Morse</button>
-            <button onclick="decode()">Decode to Text</button>
-            <button onclick="playMorse()">Play Morse</button>
-            <button onclick="clearFields()">Clear</button>
+            <button type="button" id="encodeBtn">Encode to Morse</button>
+            <button type="button" id="decodeBtn">Decode to Text</button>
+            <button type="button" id="playBtn">Play Morse</button>
+            <button type="button" id="clearBtn">Clear</button>
         </div>
-        <div class="output" id="output"></div>
+        <div class="output" id="output" aria-live="polite" aria-label="Result"></div>
+        <p class="status" id="status" role="status"></p>
     </div>
     <script src="script.js"></script>
 </body>
